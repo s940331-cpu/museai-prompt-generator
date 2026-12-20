@@ -1,0 +1,72 @@
+{
+  "name": "facebook-reach-rules",
+  "version": "1.0.0",
+  "language": "zh-Hant",
+  "note": "臉書觸及健檢規則。與 index.html 內的健檢邏輯一致，可供其他程式或 AI 讀取。臉書未公開實際權重，此為方向而非保證。",
+  "checks": [
+    {
+      "id": "hook_length",
+      "level": "warn",
+      "rule": "前 2 行（非空白行）合計字數不超過 125",
+      "max_chars": 125,
+      "reason": "超過的部分會被「顯示更多」折疊"
+    },
+    {
+      "id": "engagement_bait",
+      "level": "bad",
+      "rule": "不可出現互動誘餌寫法",
+      "patterns": ["留言\\+1", "\\+1", "留言.{0,4}抽", "分享.{0,6}(送|抽)", "按讚.{0,6}(送|抽)", "標記.{0,4}(朋友|好友)", "tag.{0,4}朋友", "按讚的人", "分享出去"],
+      "reason": "臉書會辨識並降低互動誘餌貼文的觸及",
+      "fix": "改成真正想聽答案的開放式問題"
+    },
+    {
+      "id": "external_link",
+      "level": "warn",
+      "rule": "內文不含外部連結",
+      "patterns": ["https?://", "www\\."],
+      "reason": "臉書通常會降低帶外部連結貼文的觸及",
+      "fix": "直接上傳影片，或把連結放在第一則留言"
+    },
+    {
+      "id": "hashtag_count",
+      "level": "warn",
+      "rule": "hashtag 數量 3～5 個（至少 1 個，不超過 5 個）",
+      "min": 1,
+      "max": 5,
+      "pattern": "#[^\\s#]+"
+    },
+    {
+      "id": "has_question",
+      "level": "warn",
+      "rule": "至少包含一個問句",
+      "patterns": ["[?？]"],
+      "reason": "提問能引發留言"
+    },
+    {
+      "id": "paragraph_length",
+      "level": "warn",
+      "rule": "單一段落（以空行分隔）不超過 150 字",
+      "max_chars": 150,
+      "reason": "手機上長段落不好讀"
+    }
+  ],
+  "media": [
+    { "id": "reels", "label": "剪成 Reels 短影音", "level": "good", "tip": "臉書目前積極推播的格式之一；前 3 秒要抓住人" },
+    { "id": "native", "label": "直接上傳影片到臉書", "level": "good", "tip": "臉書通常會優先推站內影片" },
+    { "id": "imgComment", "label": "單張圖片＋連結放第一則留言", "level": "good", "tip": "保留 Muse.ai 連結時的折衷做法；內文不要再放連結" },
+    { "id": "album", "label": "多張圖片（相簿／輪播）", "level": "warn", "tip": "第一張要最吸睛；記得在文案中說明怎麼看影片" },
+    { "id": "text", "label": "純文字，不附圖", "level": "warn", "tip": "容易被滑過，至少附一張封面圖或影片" },
+    { "id": "link", "label": "貼 Muse.ai 連結（只有連結預覽縮圖）", "level": "bad", "tip": "通常觸及最差；改成直接上傳影片，或圖片＋連結放第一則留言" }
+  ],
+  "cover": {
+    "headline_max_chars": 12,
+    "headline_options": 3,
+    "reels_ratio": "9:16",
+    "principles": [
+      "畫面選講者正面、有表情、關鍵步驟或前後對比",
+      "大字手機上一眼看得懂，文字不要佔滿畫面",
+      "主體與背景、文字與底色要有明顯對比",
+      "封面要與影片內容相符"
+    ]
+  }
+}

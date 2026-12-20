@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Muse.ai 提示詞產生器</title>
+<style>
+  :root {
+    --bg: #f6f5f2; --card: #fff; --ink: #1d1d1f; --muted: #6b6b70;
+    --line: #e2e0db; --accent: #5b4bd6; --accent-soft: #eeebff; --ok: #1f8a5b;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif;
+         background: var(--bg); color: var(--ink); line-height: 1.6; }
+  header { padding: 28px 24px 8px; max-width: 1180px; margin: 0 auto; }
+  header h1 { margin: 0; font-size: 24px; }
+  header p { margin: 4px 0 0; color: var(--muted); font-size: 14px; }
+  main { max-width: 1180px; margin: 0 auto; padding: 16px 24px 40px;
+         display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  @media (max-width: 860px) { main { grid-template-columns: 1fr; } }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 20px; }
+  .card h2 { margin: 0 0 14px; font-size: 16px; }
+  .tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 16px; }
+  .tab { border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 6px 14px;
+         font-size: 14px; cursor: pointer; color: var(--ink); }
+  .tab.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .desc { font-size: 13px; color: var(--muted); margin: -6px 0 14px; }
+  label { display: block; font-size: 13px; font-weight: 600; margin: 12px 0 4px; }
+  input[type=text], textarea, select {
+    width: 100%; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px;
+    font: inherit; font-size: 14px; background: #fff; color: var(--ink); }
+  textarea { resize: vertical; min-height: 70px; }
+  input:focus, textarea:focus, select:focus { outline: 2px solid var(--accent-soft); border-color: var(--accent); }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .checks { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 14px; }
+  .checks label { font-weight: 400; margin: 0; display: flex; align-items: center; gap: 4px; }
+  pre#out { white-space: pre-wrap; word-break: break-word; background: #faf9f7; border: 1px solid var(--line);
+            border-radius: 10px; padding: 14px; font-family: inherit; font-size: 14px; min-height: 300px; margin: 0; }
+  .actions { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+  button.btn { border: 0; border-radius: 8px; padding: 8px 16px; font: inherit; font-size: 14px; cursor: pointer; }
+  .primary { background: var(--accent); color: #fff; }
+  .ghost { background: var(--accent-soft); color: var(--accent); }
+  .toast { font-size: 13px; color: var(--ok); align-self: center; }
+  .saved { margin-top: 18px; }
+  .saved h3 { font-size: 14px; margin: 0 0 8px; }
+  .saved ul { list-style: none; padding: 0; margin: 0; max-height: 220px; overflow: auto; }
+  .saved li { display: flex; justify-content: space-between; gap: 8px; align-items: center;
+              border-top: 1px solid var(--line); padding: 6px 0; font-size: 13px; }
+  .saved li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; cursor: pointer; }
+  .saved li button { background: none; border: 0; color: var(--muted); cursor: pointer; font-size: 13px; }
+  .check { margin-top: 10px; font-size: 13px; }
+  .check div { padding: 3px 0; }
+  .check .good { color: var(--ok); }
+  .check .warn { color: #b25e00; }
+  .check .bad { color: #c0392b; }
+  .count { font-size: 12px; color: var(--muted); margin-top: 6px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Muse.ai 提示詞產生器</h1>
+  <p>選擇用途、填入影片資訊，產生可直接貼進 AI 使用的提示詞，用來製作 Muse.ai 影片的標題、說明、標籤、章節與搜尋關鍵字。</p>
+</header>
+
+<main>
+  <section class="card">
+    <h2>1. 選擇用途</h2>
+    <div class="tabs" id="tabs"></div>
+    <p class="desc" id="taskDesc"></p>
+
+    <div id="draftBox" style="display:none">
+      <h2>2. 貼上你要優化的臉書貼文</h2>
+      <textarea id="draft" rows="7" placeholder="把你寫好的貼文整段貼進來，會產生「幫我優化這篇」的提示詞，並在下方即時健檢"></textarea>
+      <label for="media">附圖方式</label>
+      <select id="media">
+        <option value="native">直接上傳影片到臉書</option>
+        <option value="reels">剪成 Reels 短影音</option>
+        <option value="link">貼 Muse.ai 連結（只有連結預覽縮圖）</option>
+        <option value="imgComment">單張圖片＋連結放第一則留言</option>
+        <option value="album">多張圖片（相簿／輪播）</option>
+        <option value="text">純文字，不附圖</option>
+      </select>
+      <div id="check" class="check"></div>
+    </div>
+
+    <h2 id="infoTitle">2. 影片資訊</h2>
+    <label for="topic">影片主題 *</label>
+    <input type="text" id="topic" placeholder="例如：就業服務乙級技能檢定—求職面談技巧">
+
+    <label for="content">影片內容摘要或逐字稿（可貼上 Muse.ai 產生的字幕）</label>
+    <textarea id="content" rows="5" placeholder="貼上重點、大綱或逐字稿片段…"></textarea>
+
+    <div class="row">
+      <div>
+        <label for="audience">目標觀眾</label>
+        <input type="text" id="audience" placeholder="例如：準備考照的考生">
+      </div>
+      <div>
+        <label for="duration">影片長度</label>
+        <input type="text" id="duration" placeholder="例如：12 分 30 秒">
+      </div>
+    </div>
+
+    <div class="row">
+      <div>
+        <label for="tone">語氣</label>
+        <select id="tone">
+          <option>專業清楚</option><option>親切口語</option><option>活潑吸睛</option>
+          <option>教學引導</option><option>正式官方</option>
+        </select>
+      </div>
+      <div>
+        <label for="lang">輸出語言</label>
+        <select id="lang">
+          <option>繁體中文</option><option>English</option><option>繁體中文＋English 雙語</option>
+          <option>日本語</option><option>简体中文</option>
+        </select>
+      </div>
+    </div>
+
+    <label for="keywords">必須包含的關鍵字（以逗號分隔）</label>
+    <input type="text" id="keywords" placeholder="例如：就服乙級, 面談, 職涯諮詢">
+
+    <label>額外要求</label>
+    <div class="checks" id="extras">
+      <label><input type="checkbox" value="輸出多個版本讓我挑選（至少 3 個）" checked>多個版本</label>
+      <label><input type="checkbox" value="適度加入 emoji">加 emoji</label>
+      <label><input type="checkbox" value="符合 SEO，主要關鍵字放在前段">SEO 優化</label>
+      <label><input type="checkbox" value="用表格或條列清楚呈現結果">條列/表格</label>
+      <label><input type="checkbox" value="最後附上一句行動呼籲（CTA）">加 CTA</label>
+    </div>
+
+    <label for="custom">其他自訂指示</label>
+    <textarea id="custom" rows="2" placeholder="例如：不要使用誇大用語"></textarea>
+  </section>
+
+  <section class="card">
+    <h2>3. 產生的提示詞</h2>
+    <pre id="out"></pre>
+    <div class="count" id="count"></div>
+    <div class="actions">
+      <button class="btn primary" id="copyBtn">複製提示詞</button>
+      <button class="btn ghost" id="saveBtn">儲存到清單</button>
+      <button class="btn ghost" id="clearBtn">清空表單</button>
+      <span class="toast" id="toast"></span>
+    </div>
+
+    <div class="saved">
+      <h3>已儲存的提示詞（存在這台電腦的瀏覽器）</h3>
+      <ul id="savedList"></ul>
+    </div>
+  </section>
+</main>
+
+<script>
+const TASKS = {
+  title: {
+    name: "影片標題",
+    desc: "產生吸引人且好搜尋的影片標題，適合放在 Muse.ai 的影片名稱欄位。",
+    body: d => `請為以下影片撰寫標題。\n要求：\n- 每個標題 30 字以內\n- 開頭就點出影片的核心價值\n- 避免標題黨與誇大用語`
+  },
+  description: {
+    name: "影片說明",
+    desc: "撰寫影片說明文字，放在 Muse.ai 影片頁面或嵌入頁面中。",
+    body: d => `請為以下影片撰寫影片說明。\n結構：\n1. 第一段（2～3 句）：說明觀眾看完能得到什麼\n2. 重點條列：影片涵蓋的 3～6 個重點\n3. 結尾：適合的觀眾與後續建議`
+  },
+  tags: {
+    name: "標籤 / 關鍵字",
+    desc: "產生影片標籤，方便在 Muse.ai 的影片庫中分類與搜尋。",
+    body: d => `請為以下影片產生 15～25 個標籤。\n要求：\n- 由廣到窄：大分類 → 主題 → 細節\n- 每個標籤 2～8 個字，不要重複或同義詞堆疊\n- 最後用逗號分隔輸出一行，方便直接貼上`
+  },
+  chapters: {
+    name: "章節時間軸",
+    desc: "根據逐字稿切出章節，方便觀眾跳轉。請在左側貼上含時間碼的逐字稿。",
+    body: d => `請根據以下逐字稿（含時間碼）將影片切分為章節。\n要求：\n- 第一個章節從 00:00 開始\n- 每個章節至少 30 秒，總數 4～12 個\n- 格式：「MM:SS 章節名稱」，每行一個\n- 章節名稱 12 字以內，具體描述內容，不要寫「第一部分」這類空泛名稱`
+  },
+  search: {
+    name: "搜尋關鍵詞",
+    desc: "Muse.ai 可以搜尋影片中說過的話與畫面中的文字。這個提示詞會幫你列出可能用得到的搜尋詞。",
+    body: d => `我會用影片平台的 AI 搜尋功能，搜尋影片中「說過的話」與「畫面上出現的文字」來找到特定片段。\n請根據以下影片資訊，列出 20 個最可能找到關鍵片段的搜尋詞。\n要求：\n- 使用講者實際上可能說出口的詞彙（口語用法），而不是書面標題\n- 包含專有名詞、數字、步驟名稱\n- 依「找重點片段的實用性」排序，並為每個詞附上一句用途說明`
+  },
+  summary: {
+    name: "重點摘要",
+    desc: "把逐字稿整理成重點筆記，可做成影片附帶的講義或文章。",
+    body: d => `請將以下影片內容整理成重點摘要。\n結構：\n1. 一句話總結\n2. 關鍵重點（5～8 點，每點一句）\n3. 需要記住的名詞或數據\n4. 3 個可以用來自我檢測的問題（附答案）`
+  },
+  facebook: {
+    name: "臉書觸及優化",
+    desc: "把 Muse.ai 的影片分享到 Facebook 時使用：產生符合臉書推播偏好的貼文。能讓內容更適合演算法，但無法保證觸及率一定提升。",
+    body: d => d.draft ? `以下是我寫好、準備搭配影片發在 Facebook 的貼文。請幫我「優化」它，讓它更容易被臉書演算法推播。\n\n優化原則：\n- 保留我的原意、重點與個人說話風格，不要改成另一篇文章\n- 前 2 行（約 125 字內）要能抓住注意力，因為後面會被「顯示更多」折疊\n- 提高「有意義的互動」：自然引發留言與討論（留言、回覆比按讚更有分量）\n- 移除或改寫互動誘餌（例如「留言+1」「分享就送」「按讚的人…」），臉書會降低這類貼文的觸及\n- 如果貼文裡有外部連結，建議改為直接上傳影片，或把連結移到第一則留言\n- hashtag 精簡為 3～5 個精準的\n- 段落要短，手機上好讀\n\n請輸出：\n1. 診斷：原文有哪些地方會影響觸及（條列，每點說明原因）\n2. 優化後的完整貼文（可直接複製貼上）\n3. 另一個更短的版本\n4. 文末互動提問 2 個選項\n5. 修改對照：列出你改了什麼、為什麼\n6. 附圖方式評估：我目前打算「${MEDIA[d.media]}」，這樣對觸及好不好？有沒有更適合的方式？${COVER}\n\n【原始貼文】\n${d.draft}` : `我要把這支影片分享到 Facebook（粉絲專頁／社團／個人頁），請幫我寫出更容易被臉書演算法推播的貼文。\n\n請依照以下臉書偏好撰寫：\n- 「有意義的互動」：留言與回覆比按讚更有分量，所以貼文要自然引發留言討論\n- 前 2 行（約 125 字內）就要抓住注意力，因為後面會被「顯示更多」折疊\n- 避免「留言+1」「分享給朋友就送」這類互動誘餌（engagement bait），臉書會降低這類貼文的觸及\n- 臉書通常會降低帶外部連結貼文的觸及，請告訴我：直接上傳影片到臉書、或把連結放在第一則留言，哪種較適合這支影片\n\n請輸出：\n1. 3 種不同開頭（hook）：提問型、數字/事實型、故事型\n2. 完整貼文文案 2 個版本（一短一長）\n3. 1～2 個能引發留言的開放式提問，放在文末\n4. 3～5 個精準 hashtag（不要堆疊大量 hashtag）\n5. 如果要剪成 Reels 短影音：建議長度、前 3 秒要放的畫面、字幕重點\n6. 建議的發文時段與發文後 1 小時內的互動策略（例如作者如何回覆留言）\n7. 附圖方式評估：我目前打算「${MEDIA[d.media]}」，這樣對觸及好不好？有沒有更適合的方式？${COVER}`
+  },
+  subtitle: {
+    name: "字幕校正 / 翻譯",
+    desc: "校正 Muse.ai 自動產生的字幕錯字，或翻譯成其他語言。",
+    body: d => `請校正以下由語音辨識自動產生的字幕。\n要求：\n- 修正錯字、同音字與專有名詞，保留原本的時間碼與斷行\n- 不要改寫講者的語意或增減內容\n- 如果輸出語言與原文不同，請在校正後翻譯，並保持每行長度適合字幕閱讀（每行約 16 個中文字或 42 個英文字元）\n- 最後列出你修改過的專有名詞對照表`
+  }
+};
+
+const $ = id => document.getElementById(id);
+const MEDIA = {
+  native: "直接上傳影片到臉書",
+  reels: "剪成 Reels 短影音",
+  link: "貼 Muse.ai 連結（只有連結預覽縮圖）",
+  imgComment: "單張圖片＋連結放第一則留言",
+  album: "多張圖片（相簿／輪播）",
+  text: "純文字，不附圖"
+};
+const COVER = `\n\n封面圖／縮圖建議（請一併提供）：\n- 依我選的附圖方式，說明封面該用影片中的哪一種畫面（例如講者正面、表情、關鍵步驟、前後對比）\n- 提供 3 組封面大字標語，每組 12 字以內，手機上一眼看得懂\n- 構圖建議：主體位置、文字位置與大小、配色對比；文字不要佔滿畫面\n- 提醒封面必須與影片內容相符，避免點進去落差太大反而讓人很快離開\n- 如果是 Reels：建議前 3 秒的畫面與封面畫格（9:16 直式）`;
+const fields = ["draft","media","topic","content","audience","duration","tone","lang","keywords","custom"];
+let current = "title";
+
+function renderTabs() {
+  $("tabs").innerHTML = Object.entries(TASKS).map(([k,t]) =>
+    `<button class="tab${k===current?" active":""}" data-k="${k}">${t.name}</button>`).join("");
+  $("taskDesc").textContent = TASKS[current].desc;
+  const fb = current === "facebook";
+  $("draftBox").style.display = fb ? "" : "none";
+  $("infoTitle").textContent = fb ? "3. 影片資訊（選填，有填 AI 會更懂內容）" : "2. 影片資訊";
+}
+
+// 臉書貼文即時健檢（本機規則檢查，不會上傳任何資料）
+function checkDraft(text) {
+  if (!text.trim()) return "";
+  const r = [];
+  const add = (lv, msg) => r.push(`<div class="${lv}">${lv==="good"?"✓":lv==="warn"?"!":"✗"} ${msg}</div>`);
+  const lines = text.split("\n").filter(l => l.trim());
+  const head = lines.slice(0, 2).join("");
+  if (head.length > 125) add("warn", `前 2 行有 ${head.length} 字，超過約 125 字，重點可能會被「顯示更多」折疊`);
+  else add("good", `前 2 行 ${head.length} 字，會完整顯示`);
+  const bait = ["留言\\+1","\\+1","留言.{0,4}抽","分享.{0,6}(送|抽)","按讚.{0,6}(送|抽)","標記.{0,4}(朋友|好友)","tag.{0,4}朋友","按讚的人","分享出去"];
+  const hits = bait.filter(p => new RegExp(p, "i").test(text));
+  if (hits.length) add("bad", "偵測到可能被判定為互動誘餌的寫法（例如「留言+1」「分享就送」「標記朋友」），臉書會降低觸及");
+  else add("good", "沒有偵測到互動誘餌用語");
+  if (/https?:\/\/|www\./i.test(text)) add("warn", "含有外部連結，臉書通常會降低這類貼文的觸及；可改為直接上傳影片或把連結放第一則留言");
+  const tags = text.match(/#[^\s#]+/g) || [];
+  if (tags.length > 5) add("warn", `有 ${tags.length} 個 hashtag，建議精簡到 3～5 個`);
+  else if (tags.length === 0) add("warn", "沒有 hashtag，可加 1～3 個精準的");
+  else add("good", `${tags.length} 個 hashtag，數量適中`);
+  if (/[?？]/.test(text)) add("good", "有提問，能引發留言");
+  else add("warn", "沒有提問句，建議在文末加一個開放式問題引發留言");
+  const longPara = text.split(/\n\s*\n/).some(p => p.replace(/\s/g,"").length > 150);
+  if (longPara) add("warn", "有段落超過 150 字，手機上不好讀，建議拆短");
+  add("good", `全文共 ${text.replace(/\s/g,"").length} 字`);
+  const m = $("media").value;
+  const mediaTip = {
+    native: ["good", "附圖方式：直接上傳影片，臉書通常會優先推站內影片"],
+    reels: ["good", "附圖方式：Reels 短影音，目前臉書推播最積極的格式之一；前 3 秒要抓住人"],
+    link: ["bad", "附圖方式：只貼 Muse.ai 連結，通常觸及最差；建議改成直接上傳影片，或用圖片＋連結放第一則留言"],
+    imgComment: ["good", "附圖方式：圖片＋連結放留言，是保留 Muse.ai 連結時的折衷做法"],
+    album: ["warn", "附圖方式：多張圖片可以增加停留，但第一張要最吸睛；影片內容記得在文案中說明怎麼看"],
+    text: ["warn", "附圖方式：純文字容易被滑過，建議至少附一張封面圖或影片"]
+  }[m];
+  add(mediaTip[0], mediaTip[1]);
+  if (m === "imgComment" && /https?:\/\/|www\./i.test(text)) add("warn", "你選了「連結放第一則留言」，但貼文內文還有連結，記得把它移到留言");
+  return r.join("");
+}
+
+function data() {
+  const d = {};
+  fields.forEach(f => d[f] = $(f).value.trim());
+  d.extras = [...document.querySelectorAll("#extras input:checked")].map(c => c.value);
+  return d;
+}
+
+function build() {
+  const d = data(), t = TASKS[current];
+  const lines = [];
+  lines.push(`你是一位熟悉影片平台營運、SEO 與內容行銷的專家，正在協助我整理上傳到 Muse.ai 的影片。`);
+  lines.push("");
+  lines.push(t.body(d));
+  lines.push("");
+  lines.push("【影片資訊】");
+  lines.push(`- 主題：${d.topic || "（請填寫影片主題）"}`);
+  if (d.audience) lines.push(`- 目標觀眾：${d.audience}`);
+  if (d.duration) lines.push(`- 影片長度：${d.duration}`);
+  if (d.keywords) lines.push(`- 必須包含的關鍵字：${d.keywords.split(/[,，、]/).map(s=>s.trim()).filter(Boolean).join("、")}`);
+  if (d.content) { lines.push(""); lines.push("【影片內容 / 逐字稿】"); lines.push(d.content); }
+  lines.push("");
+  lines.push("【輸出規則】");
+  lines.push(`- 語氣：${d.tone}`);
+  lines.push(`- 輸出語言：${d.lang}`);
+  d.extras.forEach(e => lines.push(`- ${e}`));
+  if (d.custom) lines.push(`- ${d.custom}`);
+  lines.push(`- 只根據我提供的資訊撰寫，不確定的地方請標註「需確認」，不要自行編造。`);
+  const text = lines.join("\n");
+  $("check").innerHTML = checkDraft($("draft").value);
+  $("out").textContent = text;
+  $("count").textContent = `共 ${text.length} 字`;
+  localStorage.setItem("musePromptDraft", JSON.stringify({current, ...d}));
+  return text;
+}
+
+function toast(msg) { $("toast").textContent = msg; setTimeout(() => $("toast").textContent = "", 1800); }
+
+function loadSaved() { return JSON.parse(localStorage.getItem("musePromptSaved") || "[]"); }
+function renderSaved() {
+  const list = loadSaved();
+  $("savedList").innerHTML = list.length ? list.map((s,i) =>
+    `<li><span data-i="${i}" title="點擊複製">[${TASKS[s.task]?.name||""}] ${escapeHtml(s.topic||"未命名")}</span>
+     <button data-del="${i}">刪除</button></li>`).join("")
+    : `<li style="color:var(--muted)">還沒有儲存的提示詞</li>`;
+}
+function escapeHtml(s) { return s.replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+
+async function copy(text) {
+  try { await navigator.clipboard.writeText(text); }
+  catch { const ta = document.createElement("textarea"); ta.value = text; document.body.appendChild(ta);
+          ta.select(); document.execCommand("copy"); ta.remove(); }
+  toast("已複製 ✓");
+}
+
+$("tabs").addEventListener("click", e => {
+  const k = e.target.dataset.k; if (!k) return;
+  current = k; renderTabs(); build();
+});
+document.querySelectorAll("input, textarea, select").forEach(el => el.addEventListener("input", build));
+$("copyBtn").onclick = () => copy(build());
+$("saveBtn").onclick = () => {
+  const list = loadSaved();
+  list.unshift({ task: current, topic: $("topic").value.trim(), text: build(), at: Date.now() });
+  localStorage.setItem("musePromptSaved", JSON.stringify(list.slice(0, 50)));
+  renderSaved(); toast("已儲存 ✓");
+};
+$("clearBtn").onclick = () => {
+  ["draft","topic","content","audience","duration","keywords","custom"].forEach(f => $(f).value = "");
+  build();
+};
+$("savedList").addEventListener("click", e => {
+  const list = loadSaved();
+  if (e.target.dataset.del !== undefined) {
+    list.splice(+e.target.dataset.del, 1);
+    localStorage.setItem("musePromptSaved", JSON.stringify(list)); renderSaved();
+  } else if (e.target.dataset.i !== undefined) {
+    copy(list[+e.target.dataset.i].text);
+  }
+});
+
+// 還原上次的草稿
+try {
+  const draft = JSON.parse(localStorage.getItem("musePromptDraft") || "null");
+  if (draft) {
+    if (TASKS[draft.current]) current = draft.current;
+    fields.forEach(f => { if (draft[f] !== undefined) $(f).value = draft[f]; });
+    if (draft.extras) document.querySelectorAll("#extras input").forEach(c => c.checked = draft.extras.includes(c.value));
+  }
+} catch {}
+renderTabs(); renderSaved(); build();
+</script>
+</body>
+</html>
